@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今天吃什么</title>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  :root { --cloth: #ffd977; --cream: #fff6df; --ink: #43230f; --tomato: #d8432b; }
+  body {
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; color: var(--ink);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    /* 格子桌布 */
+    background-color: var(--cream);
+    background-image: linear-gradient(90deg, rgba(255, 201, 71, .55) 50%, transparent 50%), linear-gradient(rgba(255, 201, 71, .55) 50%, transparent 50%);
+    background-size: 56px 56px;
+  }
+  h1 { font-size: clamp(38px, 7vw, 60px); font-weight: 900; letter-spacing: .06em; text-align: center; padding: 22px 16px 10px; }
+  .menu { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: center; width: 100%; max-width: 1120px; margin: 0 auto; padding: 8px 24px; }
+  .dish { position: relative; aspect-ratio: 1; width: 100%; border: 0; border-radius: 50%; cursor: pointer; font: inherit; color: inherit; background: radial-gradient(circle, #fff 0 61%, #f1e6d2 62%, #fffdf8 65% 100%); box-shadow: 0 10px 18px rgba(120, 70, 10, .28), inset 0 0 0 3px #fff; }
+  .kind { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); padding: 3px 16px; border-radius: 99px; color: #fff; font-size: 18px; font-weight: 700; white-space: nowrap; }
+  .name { display: grid; place-items: center; height: 100%; padding: 0 14%; font-size: clamp(27px, 4.4vw, 50px); line-height: 1.14; font-weight: 900; text-wrap: balance; }
+  [data-kind="荤菜"] .kind { background: #c93a22; } [data-kind="素菜"] .kind { background: #3f8a34; }
+  [data-kind="汤"] .kind { background: #2f7fae; } [data-kind="主食"] .kind { background: #b06a10; }
+  .dish.flip { animation: flip .24s linear; }
+  @keyframes flip { 50% { transform: rotateY(90deg); } }
+  .bar { position: sticky; bottom: 0; padding: 14px 20px 22px; text-align: center; }
+  #go { width: 100%; max-width: 440px; height: 72px; border: 0; border-radius: 36px; background: var(--tomato); color: #fff; font: inherit; font-size: 30px; font-weight: 900; letter-spacing: .1em; box-shadow: 0 6px 0 #9c2915; cursor: pointer; }
+  #go:active { transform: translateY(5px); box-shadow: 0 1px 0 #9c2915; }
+  @media (max-width: 640px) { .menu { grid-template-columns: 1fr 1fr; align-content: center; gap: 30px 14px; padding: 6px 14px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); } }
+  @media (prefers-reduced-motion: reduce) { .dish.flip { animation: none; } }
+</style>
+</head>
+<body>
+<h1>今天吃什么</h1>
+<div class="menu" id="menu"></div>
+<div class="bar"><button id="go">换一桌</button></div>
+<script>
+const DISHES = {
+  荤菜: ['红烧肉', '可乐鸡翅', '青椒肉丝', '鱼香肉丝', '土豆烧牛肉', '清蒸鲈鱼', '糖醋排骨', '小炒黄牛肉'],
+  素菜: ['番茄炒蛋', '蒜蓉西兰花', '酸辣土豆丝', '麻婆豆腐', '干煸四季豆', '清炒油麦菜', '地三鲜', '手撕包菜'],
+  汤: ['番茄蛋花汤', '紫菜蛋花汤', '冬瓜排骨汤', '玉米排骨汤', '酸辣汤', '菌菇豆腐汤'],
+  主食: ['米饭', '蛋炒饭', '葱油拌面', '番茄鸡蛋面', '饺子', '南瓜粥'],
+};
+const menu = document.getElementById('menu'), now = {}, busy = {};
+const random = list => list[Math.floor(Math.random() * list.length)];
+
+for (const kind of Object.keys(DISHES)) {
+  const plate = document.createElement('button');
+  plate.className = 'dish'; plate.dataset.kind = kind;
+  plate.innerHTML = '<span class="kind"></span><span class="name"></span>';
+  plate.firstChild.textContent = kind;
+  plate.addEventListener('click', () => change(kind, 2));
+  menu.append(plate);
+}
+const plateOf = kind => menu.querySelector(`[data-kind="${kind}"]`);
+const show = (kind, name) => { plateOf(kind).lastChild.textContent = name; };
+
+// 翻几下盘子，停在新的一道上
+async function change(kind, times) {
+  if (busy[kind]) return;
+  busy[kind] = true;
+  const others = DISHES[kind].filter(d => d !== now[kind]), plate = plateOf(kind);
+  now[kind] = random(others);
+  for (let i = times; i > 0; i--) {
+    plate.classList.remove('flip'); void plate.offsetWidth; plate.classList.add('flip');
+    await new Promise(ok => setTimeout(ok, 120));
+    show(kind, i === 1 ? now[kind] : random(others));
+    await new Promise(ok => setTimeout(ok, 130));
+  }
+  busy[kind] = false;
+}
+document.getElementById('go').addEventListener('click', () => Object.keys(DISHES).forEach((kind, i) => setTimeout(change, i * 110, kind, 3)));
+for (const kind of Object.keys(DISHES)) { now[kind] = random(DISHES[kind]); show(kind, now[kind]); }
+</script>
+</body>
+</html>
