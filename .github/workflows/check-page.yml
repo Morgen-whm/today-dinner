@@ -1,0 +1,20 @@
+name: 检查网页
+
+# 每次提交（任何分支）以后自动运行
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 打开 index.html 看有没有报错
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: 准备浏览器工具（Chrome 是 GitHub 机器自带的）
+        run: npm install --no-save --no-package-lock playwright-core@1.66.1
+      - name: 检查网页
+        run: node .github/scripts/check-page.cjs
