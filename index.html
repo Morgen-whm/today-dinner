@@ -20,7 +20,10 @@
   .tastes button { min-height: 44px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 99px; background: #fffdf8; color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
   .tastes button[aria-pressed="true"] { background: var(--ink); color: #fff; }
   .menu { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 22px; width: 100%; max-width: 1120px; margin: 0 auto; padding: 8px 24px; }
+  /* 周末聚餐六道菜：电脑上排成三个一行，盘子大小不变 */
+  .menu.party { max-width: 846px; }
   .dish { position: relative; aspect-ratio: 1; width: calc((100% - 66px) / 4); border: 0; border-radius: 50%; cursor: pointer; font: inherit; color: inherit; background: radial-gradient(circle, #fff 0 61%, #f1e6d2 62%, #fffdf8 65% 100%); box-shadow: 0 10px 18px rgba(120, 70, 10, .28), inset 0 0 0 3px #fff; }
+  .party .dish { width: calc((100% - 44px) / 3); }
   .kind { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); padding: 3px 16px; border-radius: 99px; color: #fff; font-size: 18px; font-weight: 700; white-space: nowrap; }
   .name { display: grid; place-items: center; height: 100%; padding: 0 14%; font-size: clamp(27px, 4.4vw, 50px); line-height: 1.14; font-weight: 900; text-wrap: balance; }
   [data-kind="荤菜"] .kind { background: #c93a22; } [data-kind="素菜"] .kind { background: #3f8a34; }
@@ -52,7 +55,7 @@
   .acts button { flex: 1; min-height: 48px; border: 2px solid var(--ink); border-radius: 99px; background: #fff; color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
   .acts .ok { background: var(--ink); color: #fff; }
   .acts button:disabled { opacity: .4; cursor: default; }
-  @media (max-width: 640px) { .menu { gap: 30px 14px; padding: 6px 14px; } .dish { width: calc((100% - 14px) / 2); } .tastes { gap: 6px; padding: 4px 8px 10px; } .tastes button { padding: 0 10px; font-size: 16px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); }
+  @media (max-width: 640px) { .menu { gap: 30px 14px; padding: 6px 14px; } .dish, .party .dish { width: calc((100% - 14px) / 2); } .tastes { gap: 6px; padding: 4px 8px 10px; } .tastes button { padding: 0 10px; font-size: 16px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); }
     .bar { gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--cream); box-shadow: 0 -4px 14px rgba(120, 70, 10, .18); }
     .bar button { height: 56px; } #go { flex: 1; font-size: 24px; box-shadow: 0 4px 0 #9c2915; } .side { min-width: 78px; padding: 0 8px; font-size: 17px; }
     dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; } }
@@ -62,6 +65,7 @@
 <body>
 <h1>今天吃什么</h1>
 <div class="tastes" id="tastes" role="group" aria-label="按口味筛选"></div>
+<div class="tastes"><button type="button" id="party" aria-pressed="false">周末聚餐</button></div>
 <div class="menu" id="menu"></div>
 <p class="empty" id="empty" hidden>没有符合的菜了，换个口味或少勾几样忌口试试</p>
 <div class="bar">
@@ -139,61 +143,77 @@ const pool = kind => Object.keys(DISHES[kind]).filter(d => {
   const dish = DISHES[kind][d];
   return (taste === '全部' || dish.口味.includes(taste)) && !dish.含.some(x => avoid.has(x));
 });
+
+// 一个盘子一道菜。平时四盘；周末聚餐时荤菜、素菜各多一盘
+const SLOTS = ['荤菜', '荤菜2', '素菜', '素菜2', '汤', '主食'];
+const isExtra = slot => slot.endsWith('2');
+const kindOf = slot => slot.replace('2', '');
+let party = false;
+// 这一盘能放的菜：同类的两盘不重样；只剩一道符合时留给第一盘，多出来的那盘收起来
+const options = slot => {
+  const list = pool(kindOf(slot));
+  if (!party) return isExtra(slot) ? [] : list;
+  const twin = isExtra(slot) ? kindOf(slot) : slot + '2';
+  const rest = list.filter(d => d !== now[twin]);
+  return rest.length || isExtra(slot) ? rest : list;
+};
 const random = list => list[Math.floor(Math.random() * list.length)];
 
-for (const kind of Object.keys(DISHES)) {
-  const plate = document.createElement('button');
-  plate.className = 'dish'; plate.dataset.kind = kind;
+const plates = {};
+for (const slot of SLOTS) {
+  const plate = plates[slot] = document.createElement('button');
+  plate.className = 'dish'; plate.dataset.kind = kindOf(slot);
   plate.innerHTML = '<span class="kind"></span><span class="name"></span>';
-  plate.firstChild.textContent = kind;
-  plate.addEventListener('click', () => draw([kind], 2));
+  plate.firstChild.textContent = kindOf(slot);
+  plate.addEventListener('click', () => draw([slot], 2));
   menu.append(plate);
 }
-const plateOf = kind => menu.querySelector(`[data-kind="${kind}"]`);
-const show = (kind, name) => { plateOf(kind).lastChild.textContent = name; };
+const show = (slot, name) => { plates[slot].lastChild.textContent = name; };
 
 // 翻几下盘子，停在新的一道上；真的换成了才返回 true
-async function change(kind, times) {
-  const list = pool(kind);
-  if (busy[kind] || !list.length) return false;
-  const turn = busy[kind] = {}, plate = plateOf(kind);
+async function change(slot, times) {
+  const list = options(slot);
+  if (busy[slot] || !list.length) return false;
+  const turn = busy[slot] = {}, plate = plates[slot];
   // 只剩一道符合时，就还是它
-  const others = list.length > 1 ? list.filter(d => d !== now[kind]) : list;
-  now[kind] = random(others);
+  const others = list.length > 1 ? list.filter(d => d !== now[slot]) : list;
+  now[slot] = random(others);
   for (let i = times; i > 0; i--) {
     plate.classList.remove('flip'); void plate.offsetWidth; plate.classList.add('flip');
     await new Promise(ok => setTimeout(ok, 120));
-    if (busy[kind] !== turn) return false; // 中途换了口味，这次作废
-    show(kind, i === 1 ? now[kind] : random(others));
+    if (busy[slot] !== turn) return false; // 中途换了口味，这次作废
+    show(slot, i === 1 ? now[slot] : random(others));
     await new Promise(ok => setTimeout(ok, 130));
-    if (busy[kind] !== turn) return false;
+    if (busy[slot] !== turn) return false;
   }
-  busy[kind] = null;
+  busy[slot] = null;
   return true;
 }
 
 // 抽一轮，盘子停下后把这一桌记下来
-async function draw(kinds, times) {
-  const results = await Promise.all(kinds.map(async (kind, i) => {
+async function draw(slots, times) {
+  const results = await Promise.all(slots.map(async (slot, i) => {
     await new Promise(ok => setTimeout(ok, i * 110));
-    return change(kind, times);
+    return change(slot, times);
   }));
   if (!results.includes(true)) return;
-  log = [{ time: Date.now(), dishes: Object.keys(DISHES).filter(kind => pool(kind).length).map(kind => now[kind]) }, ...log].slice(0, LOG_MAX);
+  log = [{ time: Date.now(), dishes: SLOTS.filter(slot => options(slot).length).map(slot => now[slot]) }, ...log].slice(0, LOG_MAX);
   save('log', log);
   drawLog();
 }
 
-// 换口味或忌口：没有符合的菜的盘子先收起来，已经符合的菜不动
+// 换口味、忌口或开关周末聚餐：没有符合的菜的盘子先收起来，已经符合的菜不动
 function refresh() {
   for (const button of tastes.children) button.setAttribute('aria-pressed', button.textContent === taste);
-  for (const kind of Object.keys(DISHES)) {
-    const list = pool(kind);
-    busy[kind] = null;
-    plateOf(kind).hidden = !list.length;
-    if (!list.length) continue;
-    if (!list.includes(now[kind])) now[kind] = random(list);
-    show(kind, now[kind]);
+  partyButton.setAttribute('aria-pressed', party);
+  menu.classList.toggle('party', party);
+  for (const slot of SLOTS) {
+    const list = options(slot);
+    busy[slot] = null;
+    plates[slot].hidden = !list.length;
+    if (!list.length) { delete now[slot]; continue; }
+    if (!list.includes(now[slot])) now[slot] = random(list);
+    show(slot, now[slot]);
   }
   const none = Object.keys(DISHES).every(kind => !pool(kind).length);
   document.getElementById('empty').hidden = !none;
@@ -210,6 +230,9 @@ for (const name of TASTES) {
   button.addEventListener('click', () => { taste = name; refresh(); });
   tastes.append(button);
 }
+
+const partyButton = document.getElementById('party');
+partyButton.addEventListener('click', () => { party = !party; refresh(); });
 
 const avoids = document.getElementById('avoids'), openAvoid = document.getElementById('openAvoid'), clearAvoid = document.getElementById('clearAvoid');
 for (const name of AVOIDS) {
@@ -243,7 +266,7 @@ for (const [button, box] of [['openAvoid', 'avoidBox'], ['openLog', 'logBox']]) 
     if (outside || e.target.closest('[data-close]')) dialog.close();
   });
 }
-document.getElementById('go').addEventListener('click', () => draw(Object.keys(DISHES), 3));
+document.getElementById('go').addEventListener('click', () => draw(SLOTS.filter(slot => options(slot).length), 3));
 refresh();
 drawLog();
 </script>
