@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>今天吃什么</title>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -27,10 +27,35 @@
   [data-kind="汤"] .kind { background: #2f7fae; } [data-kind="主食"] .kind { background: #b06a10; }
   .dish.flip { animation: flip .24s linear; }
   @keyframes flip { 50% { transform: rotateY(90deg); } }
-  .bar { position: sticky; bottom: 0; padding: 14px 20px 22px; text-align: center; }
-  #go { width: 100%; max-width: 440px; height: 72px; border: 0; border-radius: 36px; background: var(--tomato); color: #fff; font: inherit; font-size: 30px; font-weight: 900; letter-spacing: .1em; box-shadow: 0 6px 0 #9c2915; cursor: pointer; }
+  [hidden] { display: none !important; }
+  .empty { flex: 1; align-content: center; align-self: center; padding: 20px; font-size: 22px; font-weight: 700; text-align: center; }
+  /* 底部一排：忌口 | 换一桌 | 记录，避开手机底部的横条 */
+  .bar { position: sticky; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 14px; padding: 14px 20px calc(22px + env(safe-area-inset-bottom)); }
+  .bar button { height: 72px; border-radius: 36px; font: inherit; font-weight: 900; white-space: nowrap; cursor: pointer; }
+  #go { flex: 0 1 440px; min-width: 0; border: 0; background: var(--tomato); color: #fff; font-size: 30px; letter-spacing: .1em; box-shadow: 0 6px 0 #9c2915; }
   #go:active { transform: translateY(5px); box-shadow: 0 1px 0 #9c2915; }
-  @media (max-width: 640px) { .menu { gap: 30px 14px; padding: 6px 14px; } .dish { width: calc((100% - 14px) / 2); } .tastes { gap: 6px; padding: 4px 8px 10px; } .tastes button { padding: 0 10px; font-size: 16px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); } }
+  #go:disabled { opacity: .5; cursor: default; }
+  .side { min-width: 104px; padding: 0 16px; border: 2px solid var(--ink); background: #fffdf8; color: var(--ink); font-size: 20px; }
+  .side.on { background: var(--ink); color: #fff; }
+  dialog { width: min(480px, calc(100% - 32px)); max-height: 80vh; margin: auto; padding: 20px; border: 0; border-radius: 24px; background: #fffdf8; color: var(--ink); overflow: auto; overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(67, 35, 15, .5); }
+  dialog h2 { font-size: 24px; }
+  .tip { margin: 6px 0 14px; font-size: 15px; line-height: 1.5; }
+  .checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .checks label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 2px solid #e6d5b4; border-radius: 14px; font-size: 18px; font-weight: 700; cursor: pointer; }
+  .checks label:has(:checked) { border-color: var(--tomato); background: #ffe9e2; }
+  .checks input { width: 20px; height: 20px; flex: none; accent-color: var(--tomato); }
+  .log { padding: 0; list-style: none; }
+  .log li { padding: 12px 0; border-top: 1px solid #e6d5b4; font-size: 18px; font-weight: 700; line-height: 1.5; }
+  .log time { display: block; font-size: 14px; font-weight: 400; }
+  .acts { position: sticky; bottom: -20px; display: flex; gap: 10px; margin: 16px -20px -20px; padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); background: #fffdf8; }
+  .acts button { flex: 1; min-height: 48px; border: 2px solid var(--ink); border-radius: 99px; background: #fff; color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+  .acts .ok { background: var(--ink); color: #fff; }
+  .acts button:disabled { opacity: .4; cursor: default; }
+  @media (max-width: 640px) { .menu { gap: 30px 14px; padding: 6px 14px; } .dish { width: calc((100% - 14px) / 2); } .tastes { gap: 6px; padding: 4px 8px 10px; } .tastes button { padding: 0 10px; font-size: 16px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); }
+    .bar { gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--cream); box-shadow: 0 -4px 14px rgba(120, 70, 10, .18); }
+    .bar button { height: 56px; } #go { flex: 1; font-size: 24px; box-shadow: 0 4px 0 #9c2915; } .side { min-width: 78px; padding: 0 8px; font-size: 17px; }
+    dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; } }
   @media (prefers-reduced-motion: reduce) { .dish.flip { animation: none; } }
 </style>
 </head>
@@ -38,32 +63,82 @@
 <h1>今天吃什么</h1>
 <div class="tastes" id="tastes" role="group" aria-label="按口味筛选"></div>
 <div class="menu" id="menu"></div>
-<div class="bar"><button id="go">换一桌</button></div>
+<p class="empty" id="empty" hidden>没有符合的菜了，换个口味或少勾几样忌口试试</p>
+<div class="bar">
+  <button type="button" class="side" id="openAvoid">忌口</button>
+  <button type="button" id="go">换一桌</button>
+  <button type="button" class="side" id="openLog">记录</button>
+</div>
+<dialog id="avoidBox" aria-labelledby="avoidTitle">
+  <h2 id="avoidTitle">忌口</h2>
+  <p class="tip">勾上不吃的，可以多选，含有它的菜就不会出现。按常见做法标注，过敏的话请再核对配料。</p>
+  <div class="checks" id="avoids"></div>
+  <div class="acts"><button type="button" id="clearAvoid">清空勾选</button><button type="button" class="ok" data-close>好了</button></div>
+</dialog>
+<dialog id="logBox" aria-labelledby="logTitle">
+  <h2 id="logTitle">抽菜记录</h2>
+  <p class="tip" id="logTip"></p>
+  <ol class="log" id="log"></ol>
+  <div class="acts"><button type="button" id="clearLog">清空记录</button><button type="button" class="ok" data-close>好了</button></div>
+</dialog>
 <script>
 const TASTES = ['全部', '清淡', '辣味', '快手菜', '带汤'];
-// 每道菜后面写它的口味标签，可以写多个，没有就留空
+const AVOIDS = ['辣', '猪肉', '牛肉', '鸡肉', '鱼', '鸡蛋', '豆腐', '面食', '香菜'];
+// 每道菜写两样：口味（对应 TASTES）和含有什么（对应 AVOIDS），没有就留空
 const DISHES = {
   荤菜: {
-    红烧肉: [], 可乐鸡翅: [], 青椒肉丝: ['快手菜'], 鱼香肉丝: ['辣味', '快手菜'],
-    土豆烧牛肉: [], 清蒸鲈鱼: ['清淡'], 糖醋排骨: [], 小炒黄牛肉: ['辣味', '快手菜'],
+    红烧肉: { 口味: [], 含: ['猪肉'] },
+    可乐鸡翅: { 口味: [], 含: ['鸡肉'] },
+    青椒肉丝: { 口味: ['快手菜'], 含: ['猪肉'] },
+    鱼香肉丝: { 口味: ['辣味', '快手菜'], 含: ['猪肉', '辣'] },
+    土豆烧牛肉: { 口味: [], 含: ['牛肉'] },
+    清蒸鲈鱼: { 口味: ['清淡'], 含: ['鱼'] },
+    糖醋排骨: { 口味: [], 含: ['猪肉'] },
+    小炒黄牛肉: { 口味: ['辣味', '快手菜'], 含: ['牛肉', '香菜', '辣'] },
   },
   素菜: {
-    番茄炒蛋: ['清淡', '快手菜'], 蒜蓉西兰花: ['清淡', '快手菜'], 酸辣土豆丝: ['辣味', '快手菜'], 麻婆豆腐: ['辣味', '快手菜'],
-    干煸四季豆: ['辣味'], 清炒油麦菜: ['清淡', '快手菜'], 地三鲜: [], 手撕包菜: ['快手菜'],
+    番茄炒蛋: { 口味: ['清淡', '快手菜'], 含: ['鸡蛋'] },
+    蒜蓉西兰花: { 口味: ['清淡', '快手菜'], 含: [] },
+    酸辣土豆丝: { 口味: ['辣味', '快手菜'], 含: ['辣'] },
+    麻婆豆腐: { 口味: ['辣味', '快手菜'], 含: ['豆腐', '猪肉', '牛肉', '辣'] },
+    干煸四季豆: { 口味: ['辣味'], 含: ['猪肉', '辣'] },
+    清炒油麦菜: { 口味: ['清淡', '快手菜'], 含: [] },
+    地三鲜: { 口味: [], 含: [] },
+    手撕包菜: { 口味: ['快手菜'], 含: ['辣'] },
   },
   汤: {
-    番茄蛋花汤: ['清淡', '快手菜', '带汤'], 紫菜蛋花汤: ['清淡', '快手菜', '带汤'], 冬瓜排骨汤: ['清淡', '带汤'],
-    玉米排骨汤: ['清淡', '带汤'], 酸辣汤: ['辣味', '带汤'], 菌菇豆腐汤: ['清淡', '快手菜', '带汤'],
+    番茄蛋花汤: { 口味: ['清淡', '快手菜', '带汤'], 含: ['鸡蛋'] },
+    紫菜蛋花汤: { 口味: ['清淡', '快手菜', '带汤'], 含: ['鸡蛋'] },
+    冬瓜排骨汤: { 口味: ['清淡', '带汤'], 含: ['猪肉'] },
+    玉米排骨汤: { 口味: ['清淡', '带汤'], 含: ['猪肉'] },
+    酸辣汤: { 口味: ['辣味', '带汤'], 含: ['豆腐', '鸡蛋', '香菜', '辣'] },
+    菌菇豆腐汤: { 口味: ['清淡', '快手菜', '带汤'], 含: ['豆腐'] },
   },
   主食: {
-    米饭: ['清淡'], 蛋炒饭: ['快手菜'], 葱油拌面: ['快手菜'], 番茄鸡蛋面: ['清淡', '快手菜', '带汤'], 饺子: [], 南瓜粥: ['清淡'],
+    米饭: { 口味: ['清淡'], 含: [] },
+    蛋炒饭: { 口味: ['快手菜'], 含: ['鸡蛋'] },
+    葱油拌面: { 口味: ['快手菜'], 含: ['面食'] },
+    番茄鸡蛋面: { 口味: ['清淡', '快手菜', '带汤'], 含: ['面食', '鸡蛋'] },
+    饺子: { 口味: [], 含: ['面食', '猪肉'] },
+    南瓜粥: { 口味: ['清淡'], 含: [] },
   },
 };
 const menu = document.getElementById('menu'), now = {}, busy = {};
 const tastes = document.getElementById('tastes');
 let taste = '全部';
-// 这一类里符合当前口味的菜
-const pool = kind => Object.keys(DISHES[kind]).filter(d => taste === '全部' || DISHES[kind][d].includes(taste));
+
+// 存在这台设备的浏览器里；存不了（比如无痕模式）也不影响使用
+const load = key => { try { const v = JSON.parse(localStorage.getItem('today-dinner:' + key)); return Array.isArray(v) ? v : []; } catch { return []; } };
+const save = (key, value) => { try { localStorage.setItem('today-dinner:' + key, JSON.stringify(value)); } catch {} };
+const avoid = new Set(load('avoid').filter(a => AVOIDS.includes(a)));
+const LOG_MAX = 30;
+let log = load('log').filter(x => x && Number.isFinite(x.time) && Array.isArray(x.dishes)).slice(0, LOG_MAX);
+
+// 这一类里符合当前口味、又不犯忌口的菜
+const pool = kind => Object.keys(DISHES[kind]).filter(d => {
+  const dish = DISHES[kind][d];
+  return (taste === '全部' || dish.口味.includes(taste)) && !dish.含.some(x => avoid.has(x));
+});
 const random = list => list[Math.floor(Math.random() * list.length)];
 
 for (const kind of Object.keys(DISHES)) {
@@ -71,16 +146,16 @@ for (const kind of Object.keys(DISHES)) {
   plate.className = 'dish'; plate.dataset.kind = kind;
   plate.innerHTML = '<span class="kind"></span><span class="name"></span>';
   plate.firstChild.textContent = kind;
-  plate.addEventListener('click', () => change(kind, 2));
+  plate.addEventListener('click', () => draw([kind], 2));
   menu.append(plate);
 }
 const plateOf = kind => menu.querySelector(`[data-kind="${kind}"]`);
 const show = (kind, name) => { plateOf(kind).lastChild.textContent = name; };
 
-// 翻几下盘子，停在新的一道上
+// 翻几下盘子，停在新的一道上；真的换成了才返回 true
 async function change(kind, times) {
   const list = pool(kind);
-  if (busy[kind] || !list.length) return;
+  if (busy[kind] || !list.length) return false;
   const turn = busy[kind] = {}, plate = plateOf(kind);
   // 只剩一道符合时，就还是它
   const others = list.length > 1 ? list.filter(d => d !== now[kind]) : list;
@@ -88,17 +163,29 @@ async function change(kind, times) {
   for (let i = times; i > 0; i--) {
     plate.classList.remove('flip'); void plate.offsetWidth; plate.classList.add('flip');
     await new Promise(ok => setTimeout(ok, 120));
-    if (busy[kind] !== turn) return; // 中途换了口味，这次作废
+    if (busy[kind] !== turn) return false; // 中途换了口味，这次作废
     show(kind, i === 1 ? now[kind] : random(others));
     await new Promise(ok => setTimeout(ok, 130));
-    if (busy[kind] !== turn) return;
+    if (busy[kind] !== turn) return false;
   }
   busy[kind] = null;
+  return true;
 }
 
-// 换口味：没有符合的菜的盘子先收起来，已经符合的菜不动
-function pick(next) {
-  taste = next;
+// 抽一轮，盘子停下后把这一桌记下来
+async function draw(kinds, times) {
+  const results = await Promise.all(kinds.map(async (kind, i) => {
+    await new Promise(ok => setTimeout(ok, i * 110));
+    return change(kind, times);
+  }));
+  if (!results.includes(true)) return;
+  log = [{ time: Date.now(), dishes: Object.keys(DISHES).filter(kind => pool(kind).length).map(kind => now[kind]) }, ...log].slice(0, LOG_MAX);
+  save('log', log);
+  drawLog();
+}
+
+// 换口味或忌口：没有符合的菜的盘子先收起来，已经符合的菜不动
+function refresh() {
   for (const button of tastes.children) button.setAttribute('aria-pressed', button.textContent === taste);
   for (const kind of Object.keys(DISHES)) {
     const list = pool(kind);
@@ -108,15 +195,57 @@ function pick(next) {
     if (!list.includes(now[kind])) now[kind] = random(list);
     show(kind, now[kind]);
   }
+  const none = Object.keys(DISHES).every(kind => !pool(kind).length);
+  document.getElementById('empty').hidden = !none;
+  menu.hidden = none;
+  document.getElementById('go').disabled = none;
+  for (const box of avoids.querySelectorAll('input')) box.checked = avoid.has(box.value);
+  openAvoid.textContent = avoid.size ? `忌口 ${avoid.size}` : '忌口';
+  openAvoid.classList.toggle('on', avoid.size > 0);
+  clearAvoid.disabled = !avoid.size;
 }
 for (const name of TASTES) {
   const button = document.createElement('button');
   button.type = 'button'; button.textContent = name;
-  button.addEventListener('click', () => pick(name));
+  button.addEventListener('click', () => { taste = name; refresh(); });
   tastes.append(button);
 }
-document.getElementById('go').addEventListener('click', () => Object.keys(DISHES).forEach((kind, i) => setTimeout(change, i * 110, kind, 3)));
-pick('全部');
+
+const avoids = document.getElementById('avoids'), openAvoid = document.getElementById('openAvoid'), clearAvoid = document.getElementById('clearAvoid');
+for (const name of AVOIDS) {
+  const label = document.createElement('label'), box = document.createElement('input');
+  box.type = 'checkbox'; box.value = name;
+  box.addEventListener('change', () => { box.checked ? avoid.add(name) : avoid.delete(name); save('avoid', [...avoid]); refresh(); });
+  label.append(box, name);
+  avoids.append(label);
+}
+clearAvoid.addEventListener('click', () => { avoid.clear(); save('avoid', []); refresh(); });
+
+function drawLog() {
+  document.getElementById('logTip').textContent = log.length ? `最近 ${LOG_MAX} 次，只存在这台设备上` : '还没有记录，点「换一桌」抽一次吧';
+  document.getElementById('clearLog').disabled = !log.length;
+  document.getElementById('log').replaceChildren(...log.map(({ time, dishes }) => {
+    const item = document.createElement('li'), when = document.createElement('time');
+    when.textContent = new Date(time).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    item.append(when, dishes.join('、'));
+    return item;
+  }));
+}
+document.getElementById('clearLog').addEventListener('click', () => { log = []; save('log', log); drawLog(); });
+
+for (const [button, box] of [['openAvoid', 'avoidBox'], ['openLog', 'logBox']]) {
+  const dialog = document.getElementById(box);
+  document.getElementById(button).addEventListener('click', () => dialog.showModal());
+  // 点「好了」或点窗外都能关
+  dialog.addEventListener('click', e => {
+    const r = dialog.getBoundingClientRect();
+    const outside = e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    if (outside || e.target.closest('[data-close]')) dialog.close();
+  });
+}
+document.getElementById('go').addEventListener('click', () => draw(Object.keys(DISHES), 3));
+refresh();
+drawLog();
 </script>
 </body>
 </html>
