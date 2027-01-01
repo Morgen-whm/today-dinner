@@ -16,11 +16,8 @@
     background-size: 56px 56px;
   }
   h1 { font-size: clamp(38px, 7vw, 60px); font-weight: 900; letter-spacing: .06em; text-align: center; padding: 22px 16px 10px; }
-  .tastes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 4px 14px 10px; }
-  .tastes button { min-height: 44px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 99px; background: #fffdf8; color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
-  .tastes button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-  .menu { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 22px; width: 100%; max-width: 1120px; margin: 0 auto; padding: 8px 24px; }
-  .dish { position: relative; aspect-ratio: 1; width: calc((100% - 66px) / 4); border: 0; border-radius: 50%; cursor: pointer; font: inherit; color: inherit; background: radial-gradient(circle, #fff 0 61%, #f1e6d2 62%, #fffdf8 65% 100%); box-shadow: 0 10px 18px rgba(120, 70, 10, .28), inset 0 0 0 3px #fff; }
+  .menu { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: center; width: 100%; max-width: 1120px; margin: 0 auto; padding: 8px 24px; }
+  .dish { position: relative; aspect-ratio: 1; width: 100%; border: 0; border-radius: 50%; cursor: pointer; font: inherit; color: inherit; background: radial-gradient(circle, #fff 0 61%, #f1e6d2 62%, #fffdf8 65% 100%); box-shadow: 0 10px 18px rgba(120, 70, 10, .28), inset 0 0 0 3px #fff; }
   .kind { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); padding: 3px 16px; border-radius: 99px; color: #fff; font-size: 18px; font-weight: 700; white-space: nowrap; }
   .name { display: grid; place-items: center; height: 100%; padding: 0 14%; font-size: clamp(27px, 4.4vw, 50px); line-height: 1.14; font-weight: 900; text-wrap: balance; }
   [data-kind="荤菜"] .kind { background: #c93a22; } [data-kind="素菜"] .kind { background: #3f8a34; }
@@ -30,40 +27,59 @@
   .bar { position: sticky; bottom: 0; padding: 14px 20px 22px; text-align: center; }
   #go { width: 100%; max-width: 440px; height: 72px; border: 0; border-radius: 36px; background: var(--tomato); color: #fff; font: inherit; font-size: 30px; font-weight: 900; letter-spacing: .1em; box-shadow: 0 6px 0 #9c2915; cursor: pointer; }
   #go:active { transform: translateY(5px); box-shadow: 0 1px 0 #9c2915; }
-  @media (max-width: 640px) { .menu { gap: 30px 14px; padding: 6px 14px; } .dish { width: calc((100% - 14px) / 2); } .tastes { gap: 6px; padding: 4px 8px 10px; } .tastes button { padding: 0 10px; font-size: 16px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); } }
+  .list { width: 100%; max-width: 1120px; margin: 0 auto; padding: 6px 24px 20px; }
+  .list h2 { font-size: 26px; margin-bottom: 10px; }
+  .list ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .list li { background: #fff; border-radius: 12px; padding: 12px 14px; font-size: 20px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 6px rgba(120, 70, 10, .18); }
+  .list li.done { opacity: .5; text-decoration: line-through; }
+  @media (max-width: 640px) { .menu { grid-template-columns: 1fr 1fr; align-content: center; gap: 30px 14px; padding: 6px 14px; } .kind { font-size: 16px; padding: 2px 14px; } .name { font-size: clamp(26px, 7.8vw, 34px); } }
   @media (prefers-reduced-motion: reduce) { .dish.flip { animation: none; } }
 </style>
 </head>
 <body>
 <h1>今天吃什么</h1>
-<div class="tastes" id="tastes" role="group" aria-label="按口味筛选"></div>
 <div class="menu" id="menu"></div>
+<section class="list"><h2>买菜清单</h2><ul id="list"></ul></section>
 <div class="bar"><button id="go">换一桌</button></div>
 <script>
-const TASTES = ['全部', '清淡', '辣味', '快手菜', '带汤'];
-// 每道菜后面写它的口味标签，可以写多个，没有就留空
 const DISHES = {
-  荤菜: {
-    红烧肉: [], 可乐鸡翅: [], 青椒肉丝: ['快手菜'], 鱼香肉丝: ['辣味', '快手菜'],
-    土豆烧牛肉: [], 清蒸鲈鱼: ['清淡'], 糖醋排骨: [], 小炒黄牛肉: ['辣味', '快手菜'],
-  },
-  素菜: {
-    番茄炒蛋: ['清淡', '快手菜'], 蒜蓉西兰花: ['清淡', '快手菜'], 酸辣土豆丝: ['辣味', '快手菜'], 麻婆豆腐: ['辣味', '快手菜'],
-    干煸四季豆: ['辣味'], 清炒油麦菜: ['清淡', '快手菜'], 地三鲜: [], 手撕包菜: ['快手菜'],
-  },
-  汤: {
-    番茄蛋花汤: ['清淡', '快手菜', '带汤'], 紫菜蛋花汤: ['清淡', '快手菜', '带汤'], 冬瓜排骨汤: ['清淡', '带汤'],
-    玉米排骨汤: ['清淡', '带汤'], 酸辣汤: ['辣味', '带汤'], 菌菇豆腐汤: ['清淡', '快手菜', '带汤'],
-  },
-  主食: {
-    米饭: ['清淡'], 蛋炒饭: ['快手菜'], 葱油拌面: ['快手菜'], 番茄鸡蛋面: ['清淡', '快手菜', '带汤'], 饺子: [], 南瓜粥: ['清淡'],
-  },
+  荤菜: ['红烧肉', '可乐鸡翅', '青椒肉丝', '鱼香肉丝', '土豆烧牛肉', '清蒸鲈鱼', '糖醋排骨', '小炒黄牛肉'],
+  素菜: ['番茄炒蛋', '蒜蓉西兰花', '酸辣土豆丝', '麻婆豆腐', '干煸四季豆', '清炒油麦菜', '地三鲜', '手撕包菜'],
+  汤: ['番茄蛋花汤', '紫菜蛋花汤', '冬瓜排骨汤', '玉米排骨汤', '酸辣汤', '菌菇豆腐汤'],
+  主食: ['米饭', '蛋炒饭', '葱油拌面', '番茄鸡蛋面', '饺子', '南瓜粥'],
 };
+// 每道菜要买什么：[东西, 数量, 单位]
+const BUY = {
+  红烧肉: [['五花肉', 500, '克'], ['姜', 1, '块'], ['葱', 2, '根']], 可乐鸡翅: [['鸡翅', 10, '个'], ['可乐', 1, '罐'], ['姜', 1, '块']],
+  青椒肉丝: [['里脊肉', 250, '克'], ['青椒', 3, '个']], 鱼香肉丝: [['里脊肉', 250, '克'], ['木耳', 1, '把'], ['胡萝卜', 1, '根'], ['青椒', 1, '个']],
+  土豆烧牛肉: [['牛腩', 500, '克'], ['土豆', 2, '个'], ['胡萝卜', 1, '根']], 清蒸鲈鱼: [['鲈鱼', 1, '条'], ['姜', 1, '块'], ['葱', 2, '根']],
+  糖醋排骨: [['排骨', 500, '克'], ['姜', 1, '块']], 小炒黄牛肉: [['牛里脊', 300, '克'], ['小米椒', 5, '个'], ['香菜', 1, '把']],
+  番茄炒蛋: [['番茄', 2, '个'], ['鸡蛋', 3, '个']], 蒜蓉西兰花: [['西兰花', 1, '棵'], ['大蒜', 1, '头']],
+  酸辣土豆丝: [['土豆', 2, '个'], ['青椒', 1, '个']], 麻婆豆腐: [['豆腐', 1, '块'], ['肉末', 100, '克'], ['葱', 1, '根']],
+  干煸四季豆: [['四季豆', 400, '克'], ['肉末', 100, '克']], 清炒油麦菜: [['油麦菜', 1, '把'], ['大蒜', 1, '头']],
+  地三鲜: [['茄子', 1, '个'], ['土豆', 1, '个'], ['青椒', 2, '个']], 手撕包菜: [['包菜', 1, '棵'], ['大蒜', 1, '头']],
+  番茄蛋花汤: [['番茄', 1, '个'], ['鸡蛋', 2, '个']], 紫菜蛋花汤: [['紫菜', 1, '包'], ['鸡蛋', 2, '个']],
+  冬瓜排骨汤: [['冬瓜', 500, '克'], ['排骨', 300, '克']], 玉米排骨汤: [['玉米', 2, '根'], ['排骨', 300, '克']],
+  酸辣汤: [['豆腐', 1, '块'], ['木耳', 1, '把'], ['鸡蛋', 1, '个']], 菌菇豆腐汤: [['豆腐', 1, '块'], ['香菇', 6, '个']],
+  米饭: [['大米', 300, '克']], 蛋炒饭: [['大米', 300, '克'], ['鸡蛋', 3, '个'], ['葱', 2, '根']], 葱油拌面: [['面条', 400, '克'], ['葱', 6, '根']],
+  番茄鸡蛋面: [['面条', 400, '克'], ['番茄', 2, '个'], ['鸡蛋', 3, '个']], 饺子: [['速冻饺子', 1, '袋']], 南瓜粥: [['南瓜', 500, '克'], ['大米', 100, '克']],
+};
+const done = new Set(JSON.parse(localStorage.getItem('done') || '[]'));
+function drawList() {
+  const sum = {};
+  for (const name of Object.values(now)) for (const [what, n, unit] of BUY[name]) {
+    sum[what] ??= { n: 0, unit };
+    sum[what].n += n;
+  }
+  document.getElementById('list').innerHTML = Object.entries(sum).map(([what, { n, unit }]) => `<li data-what="${what}" class="${done.has(what) ? 'done' : ''}">${what} ${n} ${unit}</li>`).join('');
+}
+document.getElementById('list').addEventListener('click', e => {
+  const what = e.target.dataset.what;
+  done.has(what) ? done.delete(what) : done.add(what);
+  localStorage.setItem('done', JSON.stringify([...done]));
+  drawList();
+});
 const menu = document.getElementById('menu'), now = {}, busy = {};
-const tastes = document.getElementById('tastes');
-let taste = '全部';
-// 这一类里符合当前口味的菜
-const pool = kind => Object.keys(DISHES[kind]).filter(d => taste === '全部' || DISHES[kind][d].includes(taste));
 const random = list => list[Math.floor(Math.random() * list.length)];
 
 for (const kind of Object.keys(DISHES)) {
@@ -79,44 +95,24 @@ const show = (kind, name) => { plateOf(kind).lastChild.textContent = name; };
 
 // 翻几下盘子，停在新的一道上
 async function change(kind, times) {
-  const list = pool(kind);
-  if (busy[kind] || !list.length) return;
-  const turn = busy[kind] = {}, plate = plateOf(kind);
-  // 只剩一道符合时，就还是它
-  const others = list.length > 1 ? list.filter(d => d !== now[kind]) : list;
+  if (busy[kind]) return;
+  busy[kind] = true;
+  const others = DISHES[kind].filter(d => d !== now[kind]), plate = plateOf(kind);
   now[kind] = random(others);
+  localStorage.setItem('now', JSON.stringify(now));
+  drawList();
   for (let i = times; i > 0; i--) {
     plate.classList.remove('flip'); void plate.offsetWidth; plate.classList.add('flip');
     await new Promise(ok => setTimeout(ok, 120));
-    if (busy[kind] !== turn) return; // 中途换了口味，这次作废
     show(kind, i === 1 ? now[kind] : random(others));
     await new Promise(ok => setTimeout(ok, 130));
-    if (busy[kind] !== turn) return;
   }
-  busy[kind] = null;
-}
-
-// 换口味：没有符合的菜的盘子先收起来，已经符合的菜不动
-function pick(next) {
-  taste = next;
-  for (const button of tastes.children) button.setAttribute('aria-pressed', button.textContent === taste);
-  for (const kind of Object.keys(DISHES)) {
-    const list = pool(kind);
-    busy[kind] = null;
-    plateOf(kind).hidden = !list.length;
-    if (!list.length) continue;
-    if (!list.includes(now[kind])) now[kind] = random(list);
-    show(kind, now[kind]);
-  }
-}
-for (const name of TASTES) {
-  const button = document.createElement('button');
-  button.type = 'button'; button.textContent = name;
-  button.addEventListener('click', () => pick(name));
-  tastes.append(button);
+  busy[kind] = false;
 }
 document.getElementById('go').addEventListener('click', () => Object.keys(DISHES).forEach((kind, i) => setTimeout(change, i * 110, kind, 3)));
-pick('全部');
+Object.assign(now, JSON.parse(localStorage.getItem('now') || '{}'));
+for (const kind of Object.keys(DISHES)) { now[kind] ||= random(DISHES[kind]); show(kind, now[kind]); }
+drawList();
 </script>
 </body>
 </html>
