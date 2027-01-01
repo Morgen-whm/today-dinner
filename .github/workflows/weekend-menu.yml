@@ -1,0 +1,40 @@
+name: 周末菜单
+
+on:
+  schedule:
+    # GitHub 用的是世界标准时间，周五 11:00 就是北京时间周五 19:00
+    - cron: '0 11 * * 5'
+  # 手动运行的按钮
+  workflow_dispatch:
+
+# 只给改仓库文件的权限，用来提交「周末菜单.md」
+permissions:
+  contents: write
+
+# 同一时间只跑一个，免得互相覆盖
+concurrency: weekend-menu
+
+jobs:
+  pick:
+    name: 挑周六周日的菜
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: 挑菜，写进「周末菜单.md」
+        run: |
+          node .github/scripts/weekend-menu.cjs
+          cat 周末菜单.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 提交「周末菜单.md」
+        run: |
+          git add 周末菜单.md
+          if git diff --cached --quiet; then
+            echo "菜单和上次一样，不用提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "更新周末菜单"
+          # 挑菜期间如果有别的提交，先接上再推
+          git pull --rebase
+          git push
